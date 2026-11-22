@@ -1,0 +1,56 @@
+name: Deploy to Firebase Hosting
+
+# 手動執行，不會自動部署
+on:
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: sweet-cafe-avalon
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 檢查必要的 Secrets 是否都已設定
+        env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          missing=0
+          for name in VITE_FIREBASE_API_KEY VITE_FIREBASE_AUTH_DOMAIN VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_APP_ID FIREBASE_SERVICE_ACCOUNT; do
+            if [ -z "${!name}" ]; then echo "::error::缺少 GitHub Secret：$name"; missing=1; fi
+          done
+          exit $missing
+
+      - name: 安裝前端套件
+        run: npm install
+        working-directory: sweet-cafe-avalon/web
+
+      - name: 建置網站
+        run: npm run build
+        working-directory: sweet-cafe-avalon/web
+        env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+
+      - name: 確認建置結果存在
+        run: test -f web/dist/index.html
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+
+      - name: 部署 Hosting 與 Firestore 規則
+        run: npx --yes firebase-tools@latest deploy --only hosting,firestore --project "${{ secrets.VITE_FIREBASE_PROJECT_ID }}" --non-interactive
