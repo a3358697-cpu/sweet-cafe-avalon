@@ -1,1 +1,26 @@
+name: Manual checks
 
+# 手動執行的檢查（不會自動觸發，也不會部署）：型別檢查與單元測試。
+on:
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: sweet-cafe-avalon
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm install
+        working-directory: sweet-cafe-avalon/web
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run typecheck
+        working-directory: sweet-cafe-avalon/web
+        
